@@ -12,6 +12,7 @@ scratch/
 AI_USAGE.md
 model-approval-draft.md
 topic-notes.md
+assignment-specification.md
 
 # Cached Stan fits and other R objects
 fits/
