@@ -16,7 +16,7 @@
 | [ ] | Stan models M1 + M2 |  | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
 | [ ] | 3. Diagnostic prediction |  | 0 | M1: slow tail shrinks, fastest RTs stay. M2: whole distribution shifts, fastest RTs too. Statistic: RT quantiles, feedback vs. no feedback. **Figure 1:** observed data | 10 |
 | [ ] | 4. Parameter recovery |  | Stan models | Simulate from M1 and M2 with the real design, several settings; recover $\beta$, $\delta$, $\tau$'s. **Figure 2** | 15 |
-| [ ] | 5. Sensitivity analysis |  | 6 | Vary priors on $\beta_L$/$\beta_S$ (and $\Delta$, $\sigma_L$); refit both; Bayes factor for feedback as a function of its prior | 10 |
+| [ ] | 5. Sensitivity analysis |  | 6 | Vary priors on $\beta_L$/$\beta_S$ (and $\Delta$, $\sigma_L$); refit both; Savage–Dickey BF for $\delta$ (lecturer) and for the feedback effect $\beta$ (assignment), as a function of the prior | 10 |
 | [ ] | 6. Fit + diagnostics |  | Stan models | R-hat, ESS, divergences for every fit; feedback effect in percentage points (M1) or ms (M2), with 95% CrI | 15 |
 | [ ] | 7. Targeted PPC |  | 3, 6 | Statistic of step 3 predicted by both models; also per goal × feedback group. **Figure 3** | |
 | [ ] | 8. Model comparison |  | 6 | LOO or K-fold, ELPD difference ± SE, Pareto $\hat{k}$ | 10 |
@@ -40,8 +40,8 @@ Stan models M1 + M2   ◄── bottleneck
 
 ## Open decisions
 
-- [ ] Keep $\delta$ (approved) or drop it?
-- [ ] rstan or CmdStanR?
+- [x] Keep $\delta$ (lecturer, 23 Nov)
+- [ ] rstan or CmdStanR? CmdStanR suggested (assignment + W10 tutorial)
 - [ ] Which quantiles for the diagnostic statistic?
 - [ ] Cross-validation per trial or per participant?
 
