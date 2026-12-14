@@ -23,7 +23,8 @@ This pulls the whole OSF project as a zip, unpacks it into `data/`, and checks t
 ```
 bayes-feedback-lapses/
 ├── R/
-│   └── 00_download_data.R    downloads and checks the data
+│   ├── 00_download_data.R    downloads and checks the data
+│   └── 01_prepare_data.R     exclusions and coding, creates df_rt
 ├── data/                     not in git, created by the download script
 │   └── Data/
 │       └── Experiment 2/     the four trial files we analyze

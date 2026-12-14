@@ -10,7 +10,7 @@
 
 | Done | Step | Who | Needs | For our project | Points |
 |:---:|---|---|---|---|---:|
-| [ ] | 0. Data preparation |  | – | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block | – |
+| [x] | 0. Data preparation | Casper | – | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block | – |
 | [ ] | 1. Introduction |  | – | Sustained attention, lapses, Robison et al. (2021); max. ¾ page | 10 |
 | [ ] | 2. Question + models |  | – | Approved. Still to do: justify every prior on the cognitive scale (prior predictive checks) | |
 | [ ] | Stan models M1 + M2 |  | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
