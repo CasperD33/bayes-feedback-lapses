@@ -12,7 +12,7 @@
 |:---:|---|---|---|---|---|---:|
 | [x] | 0. Data preparation | Casper | Done: `R/01_prepare_data.R` | – | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block | – |
 | [ ] | 1. Introduction |  | | – | Sustained attention, lapses, Robison et al. (2021); max. ¾ page | 10 |
-| [ ] | 2. Question + models |  | | – | Approved. Still to do: justify every prior on the cognitive scale (prior predictive checks) | |
+| [ ] | 2. Question + models | Casper  | I will be doing the justification of the priors | – | Approved. Still to do: justify every prior on the cognitive scale (prior predictive checks) | |
 | [ ] | Stan models M1 + M2 |  | | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
 | [ ] | 3. Diagnostic prediction | Casper | Code + figure done (`R/02_diagnostic_statistic.R`). To do: paper text, and @florijn @michal need to check whether quantiles are okay| 0 | M1: slow tail shrinks, fastest RTs stay. M2: whole distribution shifts, fastest RTs too. Statistic: RT quantiles, feedback vs. no feedback. **Figure 1:** observed data | 10 |
 | [ ] | 4. Parameter recovery |  | | Stan models | Simulate from M1 and M2 with the real design, several settings; recover $\beta$, $\delta$, $\tau$'s. **Figure 2** | 15 |
