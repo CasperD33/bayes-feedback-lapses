@@ -1,0 +1,32 @@
+# Overleaf clone: a separate git repository, edited on Overleaf
+6af0614e36825e57b2ccedb2/
+
+# Data from OSF (no license specified): download with R/00_download_data.R
+data/
+
+# Copyrighted papers
+possible-papers/
+
+# Personal files
+scratch/
+AI_USAGE.md
+model-approval-draft.md
+topic-notes.md
+
+# Cached Stan fits and other R objects
+fits/
+*.rds
+*.RData
+.RData
+.Rhistory
+.Rproj.user/
+
+# Compiled Stan models
+stan/*.exe
+stan/*.o
+stan/*.hpp
+
+# Quarto / R Markdown output
+*_cache/
+*_files/
+.quarto/
