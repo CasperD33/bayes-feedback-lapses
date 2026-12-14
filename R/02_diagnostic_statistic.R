@@ -22,9 +22,10 @@ df_quantiles_group <- df_quantiles |>
 # The statistic: feedback minus no feedback, per goal condition and quantile
 df_statistic <- df_quantiles_group |>
   group_by(goal, prob) |>
+  # within each goal and quantile, subtract the no-feedback value from the feedback value
   summarize(difference = rt_quantile[feedback == 0.5] - rt_quantile[feedback == -0.5],
             .groups = "drop") |>
-  mutate(goal = factor(if_else(goal == 0.5, "300 ms goal", "no specific goal"),
+  mutate(goal = factor(ifelse(goal == 0.5, "300 ms goal", "no specific goal"),
                        levels = c("no specific goal", "300 ms goal")))
 
 df_statistic
