@@ -4,7 +4,7 @@
 
 **Models:** M1 (feedback changes the attentiveness probability $p_n$) vs. M2 (feedback changes the attentive log-median RT $\mu_n$). The lapse probability is $1-p_n$. Everything else is identical.
 
-**Deadline:** 22 December 2026, 23:59.
+**Deadline:** 22 December 2026
 
 ## Steps
 
@@ -13,9 +13,9 @@
 | [x] | 0. Data preparation | Casper | | Done: `R/01_prepare_data.R` | – | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block | – |
 | [ ] | 1. Introduction |  | | | – | Sustained attention, lapses, Robison et al. (2021); max. ¾ page | 10 (steps 1–2) |
 | [ ] | 2. Question + models | Casper | | Model specification, prior selection, prior predictive checks and paper section complete. @florijn and/or @michal need to check still | – | Original models approved. Review the revised priors, model equations and notation in Overleaf alongside `R/03_prior_predictive.R`. | 10 (steps 1–2) |
-| [ ] | Stan models M1 + M2 |  | | | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
+| [ ] | Stan models M1 + M2 | Casper  | | first version, still need to check, and then after that I can basically do parameter recovery as well after that | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
 | [ ] | 3. Diagnostic prediction | Casper | | Code + figure done (`R/02_diagnostic_statistic.R`). To do: paper text, and @florijn @michal need to check whether quantiles are okay| 0 | M1: slow tail shrinks, fastest RTs stay. M2: whole distribution shifts, fastest RTs too. Statistic: RT quantiles, feedback vs. no feedback. **Figure 1:** observed data | 10 |
-| [ ] | 4. Parameter recovery |  | | | Stan models | Simulate from M1 and M2 with the real design, several settings; recover $\beta$, $\delta$, $\tau$'s. **Figure 2** | 15 |
+| [ ] | 4. Parameter recovery | Casper | | | Stan models | Simulate from M1 and M2 with the real design, several settings; recover $\beta$, $\delta$, $\tau$'s. **Figure 2** | 15 |
 | [ ] | 5. Sensitivity analysis |  | | | 6 | Vary priors on $\beta_L$/$\beta_S$ (and $\Delta$, $\sigma_L$); refit both; Savage–Dickey BF for $\delta$ (lecturer) and for the feedback effect $\beta$ (assignment), as a function of the prior | 10 |
 | [ ] | 6. Fit + diagnostics |  | | | Stan models | R-hat, ESS, divergences for every fit; feedback effect in percentage points (M1) or ms (M2), with 95% CrI | 15 (steps 6–7) |
 | [ ] | 7. Targeted PPC |  | | | 3, 6 | Statistic of step 3 predicted by both models; also per goal × feedback group. **Figure 3** | 15 (steps 6–7) |
