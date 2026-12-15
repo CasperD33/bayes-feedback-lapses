@@ -22,16 +22,15 @@ df_quantiles_group <- df_quantiles |>
 # The statistic: feedback minus no feedback, per goal condition and quantile
 df_statistic <- df_quantiles_group |>
   group_by(goal, prob) |>
-  # within each goal and quantile, subtract the no-feedback value from the feedback value
   summarize(difference = rt_quantile[feedback == 0.5] - rt_quantile[feedback == -0.5],
             .groups = "drop") |>
   mutate(goal = factor(ifelse(goal == 0.5, "300 ms goal", "no specific goal"),
                        levels = c("no specific goal", "300 ms goal")))
 
-df_statistic
+print(df_statistic)
 
-# Figure 1: M1 predicts a difference near 0 at the fast quantiles, M2 does not
-ggplot(df_statistic, aes(x = prob, y = difference)) +
+# Figure 1: compare feedback effects across fast and slow RT quantiles
+figure_1 <- ggplot(df_statistic, aes(x = prob, y = difference)) +
   geom_hline(yintercept = 0, linetype = 2) +
   geom_line() +
   geom_point() +
@@ -39,3 +38,5 @@ ggplot(df_statistic, aes(x = prob, y = difference)) +
   scale_x_continuous(breaks = probs) +
   labs(x = "quantile of the RT distribution",
        y = "feedback minus no feedback (ms)")
+
+print(figure_1)
