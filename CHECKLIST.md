@@ -8,35 +8,73 @@
 
 ## Steps
 
-| Done | Step | Who | Checked by | Status | Needs | For our project | Points |
-|:---:|---|---|---|---|---|---|---:|
-| [x] | 0. Data preparation | Casper | | Done: `R/01_prepare_data.R` | – | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block | – |
-| [ ] | 1. Introduction |  | | | – | Sustained attention, lapses, Robison et al. (2021); max. ¾ page | 10 (steps 1–2) |
-| [ ] | 2. Question + models | Casper | | Model specification, prior selection, prior predictive checks and paper section complete. @florijn and/or @michal need to check still | – | Original models approved. Review the revised priors, model equations and notation in Overleaf alongside `R/03_prior_predictive.R`. | 10 (steps 1–2) |
-| [ ] | Stan models M1 + M2 | Casper  | | first version, still need to check, and then after that I can basically do parameter recovery as well after that | 0 | Truncated lognormal mixture, hierarchical, non-centered; M1 and M2 differ in one line | – |
-| [ ] | 3. Diagnostic prediction | Casper | | Code + figure done (`R/02_diagnostic_statistic.R`). To do: paper text, and @florijn @michal need to check whether quantiles are okay| 0 | M1: slow tail shrinks, fastest RTs stay. M2: whole distribution shifts, fastest RTs too. Statistic: RT quantiles, feedback vs. no feedback. **Figure 1:** observed data | 10 |
-| [ ] | 4. Parameter recovery | Casper | | | Stan models | Simulate from M1 and M2 with the real design, several settings; recover $\beta$, $\delta$, $\tau$'s. **Figure 2** | 15 |
-| [ ] | 5. Sensitivity analysis |  | | | 6 | Vary priors on $\beta_L$/$\beta_S$ (and $\Delta$, $\sigma_L$); refit both; Savage–Dickey BF for $\delta$ (lecturer) and for the feedback effect $\beta$ (assignment), as a function of the prior | 10 |
-| [ ] | 6. Fit + diagnostics |  | | | Stan models | R-hat, ESS, divergences for every fit; feedback effect in percentage points (M1) or ms (M2), with 95% CrI | 15 (steps 6–7) |
-| [ ] | 7. Targeted PPC |  | | | 3, 6 | Statistic of step 3 predicted by both models; also per goal × feedback group. **Figure 3** | 15 (steps 6–7) |
-| [ ] | 8. Model comparison |  | | | 6 | LOO or K-fold, ELPD difference ± SE, Pareto $\hat{k}$ | 10 |
-| [ ] | 9. Model criticism |  | | | 7, 8 | One pattern the preferred model misses (e.g., the thought probes) | 10 (steps 9–11) |
-| [ ] | 10. Answer |  | | | 4, 5, 8, 9 | Answer the question directly, within the limits of steps 4, 5, and 9 | 10 (steps 9–11) |
-| [ ] | 11. Counterfactual |  | | | 10 | Which concrete result would have changed our answer | 10 (steps 9–11) |
+| Done | Step                     | Who            | Checked by | Status                                                                                                                                                                                                 | Needs                                     | For our project                                                                                                                                                                                                                                        |          Points |
+| :--: | ------------------------ | -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------: |
+| [x]  | 0. Data preparation      | Casper         |            | Done: `R/01_prepare_data.R`                                                                                                                                                                            | –                                         | Exp. 2, all four groups; exclusions → 139 participants, 19,411 trials; code $F$, $G$ as ±0.5, center block                                                                                                                                             |               – |
+| [ ]  | 1. Introduction          |                |            | Proposal contains background and references; adapt to the final paper and check the length.                                                                                                            | –                                         | Sustained attention, lapses, Robison et al. (2021); max. ¾ page                                                                                                                                                                                        |  10 (steps 1–2) |
+| [ ]  | 2. Question + models     | Casper         |            | Specification, priors and prior predictive code drafted by Casper; team review remains. Source draft contains competing versions with/without interaction: resolve before finalizing.                  | –                                         | Original models approved. Review the revised priors, model equations and notation in Overleaf alongside `R/03_prior_predictive.R`.                                                                                                                     |  10 (steps 1–2) |
+| [ ]  | Stan models M1 + M2      | Casper; Michal |            | Both implemented; truncation correction stabilized in both. M1 reference fit validated; M2 sampling/diagnostics and final equation–code review remain.                                                 | 0, interaction decision                   | Truncated lognormal mixture, hierarchical, non-centered; feedback acts on a different cognitive parameter, with the remaining structure matched.                                                                                                       |               – |
+| [ ]  | 3. Diagnostic prediction | Casper         |            | Code + figure done (`R/02_diagnostic_statistic.R`). To do: paper text, and @florijn @michal need to check whether quantiles are okay                                                                   | 0                                         | M1: slow tail shrinks, fastest RTs stay. M2: whole distribution shifts, fastest RTs too. Statistic: RT quantiles, feedback vs. no feedback. **Figure 1:** observed data                                                                                |              10 |
+| [ ]  | 4. Parameter recovery    | Casper; Michal |            | M1 reference: 12,000 draws; numerical checks pass; 12/13 population intervals contain truth. Main feedback effect recovered near truth; interaction misses narrowly. Only one setting/model evaluated. | Stan models, final interaction decision   | Finish M1 smaller-effect, more-overlap and fewer-lapses settings; run all four M2 settings. Diagnose every fit, compare truth/posteriors including effects and spreads; explain weak recovery and check relevance to real-data estimates. **Figure 2** |              15 |
+| [ ]  | 5. Sensitivity analysis  |                |            | Not run. Justify alternative priors, refit both models, compare estimates and predictive comparison; plot feedback-effect BF against prior width and assess reliability.                               | 6, final interaction decision             | Vary priors on $\beta_L$/$\beta_S$ (and $\Delta$, $\sigma_L$); refit both; Savage–Dickey BF for $\delta$ (lecturer) and for the feedback effect $\beta$ (assignment), as a function of the prior                                                       |              10 |
+| [ ]  | 6. Fit + diagnostics     | Michal         |            | M1 simulated reference passes numerical checks and reviewed plots; this is not a real-data fit. Fit both models to observed RTs and diagnose every fit used in the paper.                              | Stan models, approved final specification | R-hat, ESS, divergences for every fit; feedback effect in percentage points (M1) or ms (M2), with 95% CrI                                                                                                                                              |  15 (steps 6–7) |
+| [ ]  | 7. Targeted PPC          |                |            | Not run; use the same diagnostic quantiles as step 3 for both models, including group checks.                                                                                                          | 3, 6                                      | Statistic of step 3 predicted by both models; also per goal × feedback group. **Figure 3**                                                                                                                                                             |  15 (steps 6–7) |
+| [ ]  | 8. Model comparison      |                |            | Not run; justify held-out unit, report ELPD difference ± SE and Pareto diagnostics; use K-fold/refits if needed.                                                                                       | 6                                         | LOO or K-fold, ELPD difference ± SE, Pareto $\hat{k}$                                                                                                                                                                                                  |              10 |
+| [ ]  | 9. Model criticism       |                |            | Pending results; demonstrate a specific missed pattern with data or a PPC.                                                                                                                             | 7, 8                                      | One pattern the preferred model misses (e.g., the thought probes)                                                                                                                                                                                      | 10 (steps 9–11) |
+| [ ]  | 10. Answer               |                |            | Pending recovery, sensitivity, effects, targeted PPC and model comparison.                                                                                                                             | 4, 5, 8, 9                                | Answer the question directly, within the limits of steps 4, 5, and 9                                                                                                                                                                                   | 10 (steps 9–11) |
+| [ ]  | 11. Counterfactual       |                |            | Pending results; name a concrete finding that would change the answer and explain why.                                                                                                                 | 10                                        | Which concrete result would have changed our answer                                                                                                                                                                                                    | 10 (steps 9–11) |
 
 Throughout (20 points): question → model → Stan → figure consistent (15); units, intervals, no "significant", max. 6 pages (5).
 
+## Action items
+
+| Action item                                                  | Status                        |
+| ------------------------------------------------------------ | ----------------------------- |
+| Evaluate M1 recovery of `delta_L`                            | Pending further investigation |
+| Complete M1 recovery across the remaining parameter settings | Pending                       |
+| Perform M2 parameter recovery                                | Pending                       |
+| Fit M1 to empirical data                                     | Pending                       |
+| Fit M2 to empirical data                                     | Pending                       |
+| Check convergence and report effects for both empirical fits | Pending                       |
+| Posterior predictive checks                                  | Pending                       |
+| Cross-validation and model comparison                        | Pending                       |
+| Prior sensitivity analysis and Bayes factors                 | Pending                       |
+| Final cognitive interpretation                               | Pending                       |
+
 ## Order of work
 
+```mermaid
+flowchart TD
+    A["Download data<br/>00_download_data.R"]
+    B["Prepare data<br/>01_prepare_data.R"]
+    C["Observed RT quantiles<br/>02_diagnostic_statistic.R"]
+    D["Prior predictive checks<br/>03_prior_predictive.R"]
+    E["Recovery scenarios<br/>04_parameter_recovery.R"]
+    F["M1 reference sampling<br/>05_m1_reference_long_run.R<br/>~80 min"]
+    G["M1 reference results<br/>06_recover_m1_results.R"]
+    H["Remaining M1 recovery"]
+    I["M2 recovery"]
+    J["Fit M1 to real data"]
+    K["Fit M2 to real data"]
+    L["Convergence + effect estimates"]
+    M["Targeted predictive checks"]
+    N["Cross-validation comparison"]
+    O["Prior sensitivity"]
+    P["Bayes factors"]
+    Q["Model criticism"]
+    R["Cognitive interpretation"]
+    S["Counterfactual"]
+    T["Paper + reproducible submission"]
+
+    A --> B --> C --> D --> E
+    E --> F --> G --> H --> J
+    E --> I --> K
+    J --> L
+    K --> L
+    L --> M --> N --> O --> P --> Q --> R --> S --> T
 ```
-Data preparation ──► Step 3: observed-data figure (no model needed)
-        │
-        ▼
-Stan models M1 + M2   ◄── bottleneck
-        ├──► Step 4: recovery
-        └──► Step 6: fit ──► Step 7: PPC ──► Step 8: LOO ──► Steps 9–11
-                  └──► Step 5: sensitivity + Bayes factor
-```
+
+Filenames mark existing R scripts; tasks without filenames need implementation. The M1 and M2 branches can run in parallel. This is a practical work order; detailed requirements remain in the Steps and Submission checklists.
 
 ## Open decisions
 
