@@ -29,12 +29,15 @@ sim_rt_truncated <- function(p, mu, gamma, sigma_A, sigma_L) {
   while (length(idx) > 0) {
     z <- rbern(length(idx), prob = p[idx])
     rt[idx] <- ifelse(z, rlnorm(length(idx), mu[idx], sigma_A),
-                      rlnorm(length(idx), gamma, sigma_L))
+      rlnorm(length(idx), gamma, sigma_L)
+    )
     idx <- idx[rt[idx] < 200 | rt[idx] > 3000]
   }
   rt
 }
 
+# Generate RTs from known population values so posterior estimates can be checked.
+# The scenario seed fixes the dataset, including the participant adjustments.
 simulate_recovery <- function(model, scenario) {
   i <- match(scenario, df_settings$scenario)
   stopifnot(model %in% c("M1", "M2"), !is.na(i))
@@ -42,9 +45,11 @@ simulate_recovery <- function(model, scenario) {
 
   # Prior centers and rounded medians for the participant SDs.
   # Goal, block and interaction effects are half a prior SD from zero.
-  true <- list(p_0 = df_settings$p_0[i], alpha = log(350), Delta = df_settings$Delta[i],
-               sigma_A = 0.15, sigma_L = 0.25, tau_u = 0.34, tau_v = 0.10,
-               a_G = 0.25, a_B = -0.10, m_G = -0.0375, m_B = 0.015)
+  true <- list(
+    p_0 = df_settings$p_0[i], alpha = log(350), Delta = df_settings$Delta[i],
+    sigma_A = 0.15, sigma_L = 0.25, tau_u = 0.34, tau_v = 0.10,
+    a_G = 0.25, a_B = -0.10, m_G = -0.0375, m_B = 0.015
+  )
 
   # The same scenario uses the same participant adjustments in both models.
   u <- rnorm(N_subj, 0, true$tau_u)
@@ -68,31 +73,90 @@ simulate_recovery <- function(model, scenario) {
     mu <- m + F_n * (true$beta_S + true$delta_S * G_n)
   }
 
-  data_sim <- list(N = nrow(df_design), N_subj = N_subj, subj = subj,
-                   F = F_n, G = G_n, B = B_n,
-                   rt = sim_rt_truncated(p, mu, gamma, true$sigma_A, true$sigma_L))
+  data_sim <- list(
+    N = nrow(df_design), N_subj = N_subj, subj = subj,
+    F = F_n, G = G_n, B = B_n,
+    rt = sim_rt_truncated(p, mu, gamma, true$sigma_A, true$sigma_L)
+  )
   list(data = data_sim, true = unlist(true))
 }
 
-# 4. Fit only the requested model and scenario. Reuse its saved fit on later runs.
-run_recovery <- function(model, scenario) {
-  sim <- simulate_recovery(model, scenario)
-  path <- file.path("fits", paste0("recovery_", model, "_", scenario, ".rds"))
-  if (file.exists(path)) {
-    fit_sim <- readRDS(path)
-  } else {
-    dir.create("fits", showWarnings = FALSE)
-    model_sim <- cmdstan_model(file.path("stan", paste0(model, ".stan")))
-    fit_sim <- model_sim$sample(data = sim$data, seed = 456, chains = 4)
-    fit_sim$save_object(file = path)
-  }
-
-  # 5. Inspect convergence and compare each posterior with its generating value.
-  pars <- names(sim$true)
-  print(fit_sim$diagnostic_summary())
-  fit_sim$print(pars)
-  draws <- fit_sim$draws(pars, format = "matrix")
-  mcmc_recover_hist(draws, true = sim$true[colnames(draws)])
+# 4. Starting values for four chains, generated separately from the simulated RTs.
+# These are initial guesses for sampling, not the values used to generate the data.
+recovery_init <- function(model, n_subj) {
+  set.seed(457)
+  lapply(seq_len(4), function(chain) {
+    x <- list(
+      p_0 = runif(1, .7, .9), alpha = rnorm(1, log(350), .05),
+      Delta = runif(1, .2, .5), sigma_A = runif(1, .12, .18),
+      sigma_L = runif(1, .2, .3), tau_u = runif(1, .2, .4),
+      tau_v = runif(1, .05, .12), z_u = rnorm(n_subj, 0, .1),
+      z_v = rnorm(n_subj, 0, .1), a_G = 0, a_B = 0, m_G = 0, m_B = 0
+    )
+    x[[if (model == "M1") "beta_L" else "beta_S"]] <- 0
+    x[[if (model == "M1") "delta_L" else "delta_S"]] <- 0
+    x
+  })
 }
 
-# Example: run_recovery("M1", "reference")
+# 5. Check mixing and sampling quality using the saved posterior draws.
+# R-hat checks agreement between chains; ESS measures effective information.
+inspect_m1 <- function(fit, output_dir) {
+  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+  pars <- c(
+    "p_0", "alpha", "Delta", "sigma_A", "sigma_L", "tau_u", "tau_v",
+    "a_G", "a_B", "m_G", "m_B", "beta_L", "delta_L", "z_u", "z_v", "u", "v"
+  )
+  summary <- fit$summary(pars)
+  diagnostics <- fit$diagnostic_summary()
+  # Require R-hat <= 1.01 and at least 400 bulk and tail effective draws.
+  ok <- with(summary, is.finite(rhat) & rhat <= 1.01 &
+    is.finite(ess_bulk) & ess_bulk >= 400 &
+    is.finite(ess_tail) & ess_tail >= 400)
+  # Also require no divergences or treedepth hits, and E-BFMI above 0.3.
+  numerical_pass <- all(ok) && all(diagnostics$num_divergent == 0) &&
+    all(diagnostics$num_max_treedepth == 0) &&
+    all(is.finite(diagnostics$ebfmi) & diagnostics$ebfmi > .3)
+  write.csv(summary, file.path(output_dir, "parameters.csv"), row.names = FALSE)
+  write.csv(summary[!ok, ], file.path(output_dir, "failed_parameters.csv"), row.names = FALSE)
+  saveRDS(diagnostics, file.path(output_dir, "sampler_diagnostics.rds"))
+  draws <- fit$draws(pars)
+  population <- pars[1:13]
+  participant <- summary$variable[grepl("[", summary$variable, fixed = TRUE)]
+  worst <- head(summary$variable[order(-summary$rhat)], 10)
+  # Save each diagnostic as a grouped PNG rather than a PDF page.
+  plot_dir <- file.path(output_dir, "plots")
+  dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+  selected <- unique(c(population, worst))
+
+  trace_plot <- mcmc_trace(draws, pars = selected)
+  rank_plot <- mcmc_rank_overlay(draws, pars = selected)
+  acf_plot <- mcmc_acf(draws, pars = c("alpha", "m_G", "tau_v", "Delta"))
+  ggplot2::ggsave(file.path(plot_dir, "traces.png"), trace_plot, width = 12, height = 9, dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "ranks.png"), rank_plot, width = 12, height = 9, dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "autocorrelation.png"), acf_plot, width = 12, height = 9, dpi = 300)
+
+  png(file.path(plot_dir, "pairs.png"), width = 12, height = 9, units = "in", res = 300)
+  tryCatch(
+    {
+      print(mcmc_pairs(draws, pars = c("alpha", "m_G", "tau_v", "Delta", "p_0")))
+    },
+    finally = dev.off()
+  )
+
+  # Keep all participant traces, split into readable groups of 12 parameters.
+  participant_groups <- split(participant, ceiling(seq_along(participant) / 12))
+  for (i in seq_along(participant_groups)) {
+    participant_plot <- mcmc_trace(draws, pars = participant_groups[[i]])
+    ggplot2::ggsave(file.path(plot_dir, sprintf("participant_traces_%03d.png", i)),
+      participant_plot,
+      width = 12, height = 9, dpi = 300
+    )
+  }
+  print(summary[!ok, ])
+  print(diagnostics)
+  list(
+    numerical_pass = isTRUE(numerical_pass), visual_pass = FALSE,
+    summary = summary, diagnostics = diagnostics
+  )
+}

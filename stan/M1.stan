@@ -1,3 +1,13 @@
+functions {
+  real log_retention(real L, real U, real mu, real sigma) {
+    // In the upper tail, subtract survival probabilities to avoid CDFs near 1.
+    if (log(L) > mu)
+      return log_diff_exp(lognormal_lccdf(L | mu, sigma),
+                          lognormal_lccdf(U | mu, sigma));
+    return log_diff_exp(lognormal_lcdf(U | mu, sigma),
+                        lognormal_lcdf(L | mu, sigma));
+  }
+}
 // M1: feedback changes the probability of being attentive.
 data {
   int<lower = 1> N;
@@ -48,10 +58,8 @@ transformed parameters {
       log1m_inv_logit(lodds_task) + lognormal_lpdf(rt[n] | gamma, sigma_L));
 
     // Probability of retaining the RT in each state, then in the whole mixture.
-    real log_Z_A = log_diff_exp(lognormal_lcdf(U | mu, sigma_A),
-                                lognormal_lcdf(L | mu, sigma_A));
-    real log_Z_L = log_diff_exp(lognormal_lcdf(U | gamma, sigma_L),
-                                lognormal_lcdf(L | gamma, sigma_L));
+    real log_Z_A = log_retention(L, U, mu, sigma_A);
+    real log_Z_L = log_retention(L, U, gamma, sigma_L);
     real log_Z = log_sum_exp(log_inv_logit(lodds_task) + log_Z_A,
                              log1m_inv_logit(lodds_task) + log_Z_L);
     log_lik[n] = log_h - log_Z;

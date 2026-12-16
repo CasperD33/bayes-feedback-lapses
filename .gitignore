@@ -31,3 +31,4 @@ stan/*.hpp
 *_cache/
 *_files/
 .quarto/
+.Rproj.user
