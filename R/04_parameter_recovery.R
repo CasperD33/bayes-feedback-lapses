@@ -1,6 +1,8 @@
 # Step 4: parameter recovery (Week 8 tutorial, Chapter 17, Section 17.1.5.1).
 # From the project root: source("R/04_parameter_recovery.R")
 # Sourcing this file prepares the design and functions. It does not fit a model.
+# Workflow: simulate known values -> fit the model -> compare posterior and truth.
+
 library(cmdstanr)
 library(bayesplot)
 library(dplyr)
@@ -8,6 +10,8 @@ library(extraDistr)
 
 # 1. Keep the participants and trials of Experiment 2. Simulate only the RTs.
 source("R/01_prepare_data.R")
+
+# Consecutive participant indices connect each trial to its shared adjustment.
 df_design <- df_rt |> select(subject, feedback, goal, c_block)
 subj <- as.integer(factor(df_design$subject))
 N_subj <- length(unique(subj))
@@ -26,6 +30,9 @@ df_settings <- tibble(
 sim_rt_truncated <- function(p, mu, gamma, sigma_A, sigma_L) {
   rt <- numeric(length(p))
   idx <- seq_along(rt)
+
+  # idx contains only trials still outside the analysis window.
+  # Redrawing the state as well as the RT truncates the mixture as a whole.
   while (length(idx) > 0) {
     z <- rbern(length(idx), prob = p[idx])
     rt[idx] <- ifelse(z, rlnorm(length(idx), mu[idx], sigma_A),
@@ -33,6 +40,7 @@ sim_rt_truncated <- function(p, mu, gamma, sigma_A, sigma_L) {
     )
     idx <- idx[rt[idx] < 200 | rt[idx] > 3000]
   }
+
   rt
 }
 
@@ -41,6 +49,7 @@ sim_rt_truncated <- function(p, mu, gamma, sigma_A, sigma_L) {
 simulate_recovery <- function(model, scenario) {
   i <- match(scenario, df_settings$scenario)
   stopifnot(model %in% c("M1", "M2"), !is.na(i))
+  # Resetting this seed makes the same scenario reproducible when loading fits.
   set.seed(123 + i)
 
   # Prior centers and rounded medians for the participant SDs.
@@ -57,10 +66,14 @@ simulate_recovery <- function(model, scenario) {
   F_n <- df_design$feedback
   G_n <- df_design$goal
   B_n <- df_design$c_block
+
+  # eta is baseline attentive log-odds; m is baseline attentive log median RT.
   eta <- qlogis(true$p_0) + u[subj] + true$a_G * G_n + true$a_B * B_n
   m <- true$alpha + v[subj] + true$m_G * G_n + true$m_B * B_n
   gamma <- true$alpha + true$Delta
 
+  # M1 puts feedback in the state probability; M2 puts it in attentive speed.
+  # plogis() converts log-odds to a probability between zero and one.
   if (model == "M1") {
     true$beta_L <- df_settings$beta_L[i]
     true$delta_L <- 0.25
@@ -73,11 +86,17 @@ simulate_recovery <- function(model, scenario) {
     mu <- m + F_n * (true$beta_S + true$delta_S * G_n)
   }
 
+  # The data list uses exactly the names declared in the Stan data block.
   data_sim <- list(
-    N = nrow(df_design), N_subj = N_subj, subj = subj,
-    F = F_n, G = G_n, B = B_n,
+    N = nrow(df_design),
+    N_subj = N_subj,
+    subj = subj,
+    F = F_n,
+    G = G_n,
+    B = B_n,
     rt = sim_rt_truncated(p, mu, gamma, true$sigma_A, true$sigma_L)
   )
+
   list(data = data_sim, true = unlist(true))
 }
 
@@ -85,6 +104,7 @@ simulate_recovery <- function(model, scenario) {
 # These are initial guesses for sampling, not the values used to generate the data.
 recovery_init <- function(model, n_subj) {
   set.seed(457)
+
   lapply(seq_len(4), function(chain) {
     x <- list(
       p_0 = runif(1, .7, .9), alpha = rnorm(1, log(350), .05),
@@ -101,40 +121,52 @@ recovery_init <- function(model, n_subj) {
 
 # 5. Check mixing and sampling quality using the saved posterior draws.
 # R-hat checks agreement between chains; ESS measures effective information.
-inspect_m1 <- function(fit, output_dir) {
+inspect_m1 <- function(fit, output_dir, model = "M1") {
+  stopifnot(model %in% c("M1", "M2"))
   dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
   pars <- c(
     "p_0", "alpha", "Delta", "sigma_A", "sigma_L", "tau_u", "tau_v",
     "a_G", "a_B", "m_G", "m_B", "beta_L", "delta_L", "z_u", "z_v", "u", "v"
   )
+  if (model == "M2") pars <- sub("_L$", "_S", pars)
+
   summary <- fit$summary(pars)
   diagnostics <- fit$diagnostic_summary()
+
   # Require R-hat <= 1.01 and at least 400 bulk and tail effective draws.
   ok <- with(summary, is.finite(rhat) & rhat <= 1.01 &
     is.finite(ess_bulk) & ess_bulk >= 400 &
     is.finite(ess_tail) & ess_tail >= 400)
+
   # Also require no divergences or treedepth hits, and E-BFMI above 0.3.
   numerical_pass <- all(ok) && all(diagnostics$num_divergent == 0) &&
     all(diagnostics$num_max_treedepth == 0) &&
     all(is.finite(diagnostics$ebfmi) & diagnostics$ebfmi > .3)
+
+  # Store the numerical assessment separately from the visual diagnostics.
   write.csv(summary, file.path(output_dir, "parameters.csv"), row.names = FALSE)
   write.csv(summary[!ok, ], file.path(output_dir, "failed_parameters.csv"), row.names = FALSE)
   saveRDS(diagnostics, file.path(output_dir, "sampler_diagnostics.rds"))
+
   draws <- fit$draws(pars)
   population <- pars[1:13]
   participant <- summary$variable[grepl("[", summary$variable, fixed = TRUE)]
   worst <- head(summary$variable[order(-summary$rhat)], 10)
+
   # Save each diagnostic as a grouped PNG rather than a PDF page.
-  plot_dir <- file.path(output_dir, "plots")
+  plot_dir <- file.path(dirname(output_dir), "plots", "diagnostics")
   dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
   selected <- unique(c(population, worst))
 
   trace_plot <- mcmc_trace(draws, pars = selected)
   rank_plot <- mcmc_rank_overlay(draws, pars = selected)
   acf_plot <- mcmc_acf(draws, pars = c("alpha", "m_G", "tau_v", "Delta"))
-  ggplot2::ggsave(file.path(plot_dir, "traces.png"), trace_plot, width = 12, height = 9, dpi = 300)
-  ggplot2::ggsave(file.path(plot_dir, "ranks.png"), rank_plot, width = 12, height = 9, dpi = 300)
-  ggplot2::ggsave(file.path(plot_dir, "autocorrelation.png"), acf_plot, width = 12, height = 9, dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "traces.png"), trace_plot, width = 12, height = 9,
+    dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "ranks.png"), rank_plot, width = 12, height = 9,
+    dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "autocorrelation.png"), acf_plot, width = 12,
+    height = 9, dpi = 300)
 
   png(file.path(plot_dir, "pairs.png"), width = 12, height = 9, units = "in", res = 300)
   tryCatch(
@@ -143,6 +175,18 @@ inspect_m1 <- function(fit, output_dir) {
     },
     finally = dev.off()
   )
+
+  # Save individual population diagnostics alongside the overview plots.
+  for (parameter in population) {
+    parameter_dir <- file.path(plot_dir, parameter)
+    dir.create(parameter_dir, recursive = TRUE, showWarnings = FALSE)
+    ggplot2::ggsave(file.path(parameter_dir, "trace.png"),
+      mcmc_trace(draws, pars = parameter), width = 8, height = 4, dpi = 300)
+    ggplot2::ggsave(file.path(parameter_dir, "rank.png"),
+      mcmc_rank_overlay(draws, pars = parameter), width = 8, height = 4, dpi = 300)
+    ggplot2::ggsave(file.path(parameter_dir, "autocorrelation.png"),
+      mcmc_acf(draws, pars = parameter), width = 8, height = 4, dpi = 300)
+  }
 
   # Keep all participant traces, split into readable groups of 12 parameters.
   participant_groups <- split(participant, ceiling(seq_along(participant) / 12))
@@ -153,10 +197,62 @@ inspect_m1 <- function(fit, output_dir) {
       width = 12, height = 9, dpi = 300
     )
   }
+
+  # Passing numerical thresholds does not replace reviewing the plots.
   print(summary[!ok, ])
   print(diagnostics)
   list(
     numerical_pass = isTRUE(numerical_pass), visual_pass = FALSE,
     summary = summary, diagnostics = diagnostics
   )
+}
+
+# Fit one model and scenario, or reuse its completed chain CSVs.
+# Example: run_recovery("M1", "smaller_effect")
+# Sourcing this file still does not start sampling.
+run_recovery <- function(model, scenario) {
+  sim <- simulate_recovery(model, scenario)
+  run_dir <- file.path("fits", paste0("recovery_", model, "_", scenario))
+  cache <- file.path(run_dir, "completed.rds")
+
+  # Reuse a fit only if its simulated data, Stan source and CSV files match.
+  # Even comments in the Stan file affect this exact source-text check.
+  if (file.exists(cache)) {
+    saved <- readRDS(cache)
+    stopifnot(identical(saved$data, sim$data),
+              identical(saved$source, readLines(file.path("stan", paste0(model, ".stan")))),
+              all(file.exists(saved$csv_files)))
+    fit_sim <- as_cmdstan_fit(saved$csv_files)
+  } else {
+    # Keep incomplete or previous runs in their own folders.
+    output_dir <- file.path(run_dir, paste0("run_", format(Sys.time(), "%Y%m%d_%H%M%OS6")))
+    dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+    model_sim <- cmdstan_model(file.path("stan", paste0(model, ".stan")))
+    fit_sim <- model_sim$sample(
+      data = sim$data, init = recovery_init(model, sim$data$N_subj),
+      seed = 456, chains = 4, parallel_chains = 4,
+      iter_warmup = 1000, iter_sampling = 3000,
+      adapt_delta = .95, max_treedepth = 10, refresh = 50,
+      output_dir = output_dir
+    )
+    stopifnot(length(fit_sim$return_codes()) == 4,
+              all(fit_sim$return_codes() == 0))
+    # Cache persistent CSV paths instead of loading all trial-level draws into RAM.
+    saveRDS(list(data = sim$data, true = sim$true,
+                 source = readLines(file.path("stan", paste0(model, ".stan"))),
+                 csv_files = normalizePath(fit_sim$output_files())), cache)
+  }
+
+  # Diagnostics must be reviewed before interpreting recovery.
+  # Compare only parameters with known generating values in the recovery plot.
+  pars <- names(sim$true)
+  print(fit_sim$diagnostic_summary())
+  fit_sim$print(pars)
+  draws <- fit_sim$draws(pars, format = "matrix")
+  recovery_plot <- mcmc_recover_hist(draws, true = sim$true[colnames(draws)])
+  plot_dir <- file.path(run_dir, "plots", "recovery")
+  dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+  ggplot2::ggsave(file.path(plot_dir, "recovery_histograms.png"), recovery_plot,
+                 width = 12, height = 9, dpi = 300)
+  invisible(fit_sim)
 }
