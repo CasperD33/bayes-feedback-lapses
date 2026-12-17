@@ -49,11 +49,11 @@ flowchart TD
     B["Prepare data<br/>01_prepare_data.R"]
     C["Observed RT quantiles<br/>02_diagnostic_statistic.R"]
     D["Prior predictive checks<br/>03_prior_predictive.R"]
-    E["Recovery scenarios<br/>04_parameter_recovery.R"]
-    F["M1 reference sampling<br/>05_m1_reference_long_run.R<br/>~80 min"]
-    G["M1 reference results<br/>06_recover_m1_results.R"]
-    H["Remaining M1 recovery"]
-    I["M2 recovery"]
+    E["Recovery design + fitting functions<br/>04_parameter_recovery.R"]
+    F["M1: four scenarios fitted<br/>run_recovery() in 04_parameter_recovery.R"]
+    G["Review saved M1 recovery<br/>05_plot_recovery.R M1 all"]
+    I["Fit four M2 scenarios<br/>run_recovery() in 04_parameter_recovery.R"]
+    U["Review saved M2 recovery<br/>05_plot_recovery.R M2 all"]
     J["Fit M1 to real data"]
     K["Fit M2 to real data"]
     L["Convergence + effect estimates"]
@@ -67,8 +67,8 @@ flowchart TD
     T["Paper + reproducible submission"]
 
     A --> B --> C --> D --> E
-    E --> F --> G --> H --> J
-    E --> I --> K
+    E --> F --> G --> J
+    E --> I --> U --> K
     J --> L
     K --> L
     L --> M --> N --> O --> P --> Q --> R --> S --> T
