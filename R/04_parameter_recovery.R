@@ -153,26 +153,24 @@ inspect_m1 <- function(fit, output_dir, model = "M1") {
   participant <- summary$variable[grepl("[", summary$variable, fixed = TRUE)]
   worst <- head(summary$variable[order(-summary$rhat)], 10)
 
-  # Save each diagnostic as a grouped PNG rather than a PDF page.
+  # Save diagnostic plots as JPGs.
   plot_dir <- file.path(dirname(output_dir), "plots", "diagnostics")
   dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
+  save_plot <- function(directory, name, plot, width, height) {
+    ggplot2::ggsave(file.path(directory, paste0(name, ".jpg")), plot = plot,
+                    width = width, height = height, dpi = 300,
+                    quality = 95, bg = "white")
+  }
   selected <- unique(c(population, worst))
+  save_plot(plot_dir, "traces", mcmc_trace(draws, pars = selected), 12, 9)
+  save_plot(plot_dir, "ranks", mcmc_rank_overlay(draws, pars = selected), 12, 9)
+  save_plot(plot_dir, "autocorrelation",
+            mcmc_acf(draws, pars = c("alpha", "m_G", "tau_v", "Delta")), 12, 9)
 
-  trace_plot <- mcmc_trace(draws, pars = selected)
-  rank_plot <- mcmc_rank_overlay(draws, pars = selected)
-  acf_plot <- mcmc_acf(draws, pars = c("alpha", "m_G", "tau_v", "Delta"))
-  ggplot2::ggsave(file.path(plot_dir, "traces.png"), trace_plot, width = 12, height = 9,
-    dpi = 300)
-  ggplot2::ggsave(file.path(plot_dir, "ranks.png"), rank_plot, width = 12, height = 9,
-    dpi = 300)
-  ggplot2::ggsave(file.path(plot_dir, "autocorrelation.png"), acf_plot, width = 12,
-    height = 9, dpi = 300)
-
-  png(file.path(plot_dir, "pairs.png"), width = 12, height = 9, units = "in", res = 300)
+  jpeg(file.path(plot_dir, "pairs.jpg"), width = 12, height = 9,
+       units = "in", res = 300, quality = 95, bg = "white")
   tryCatch(
-    {
-      print(mcmc_pairs(draws, pars = c("alpha", "m_G", "tau_v", "Delta", "p_0")))
-    },
+    print(mcmc_pairs(draws, pars = c("alpha", "m_G", "tau_v", "Delta", "p_0"))),
     finally = dev.off()
   )
 
@@ -180,22 +178,16 @@ inspect_m1 <- function(fit, output_dir, model = "M1") {
   for (parameter in population) {
     parameter_dir <- file.path(plot_dir, parameter)
     dir.create(parameter_dir, recursive = TRUE, showWarnings = FALSE)
-    ggplot2::ggsave(file.path(parameter_dir, "trace.png"),
-      mcmc_trace(draws, pars = parameter), width = 8, height = 4, dpi = 300)
-    ggplot2::ggsave(file.path(parameter_dir, "rank.png"),
-      mcmc_rank_overlay(draws, pars = parameter), width = 8, height = 4, dpi = 300)
-    ggplot2::ggsave(file.path(parameter_dir, "autocorrelation.png"),
-      mcmc_acf(draws, pars = parameter), width = 8, height = 4, dpi = 300)
+    save_plot(parameter_dir, "trace", mcmc_trace(draws, pars = parameter), 8, 4)
+    save_plot(parameter_dir, "rank", mcmc_rank_overlay(draws, pars = parameter), 8, 4)
+    save_plot(parameter_dir, "autocorrelation", mcmc_acf(draws, pars = parameter), 8, 4)
   }
 
   # Keep all participant traces, split into readable groups of 12 parameters.
   participant_groups <- split(participant, ceiling(seq_along(participant) / 12))
   for (i in seq_along(participant_groups)) {
-    participant_plot <- mcmc_trace(draws, pars = participant_groups[[i]])
-    ggplot2::ggsave(file.path(plot_dir, sprintf("participant_traces_%03d.png", i)),
-      participant_plot,
-      width = 12, height = 9, dpi = 300
-    )
+    save_plot(plot_dir, sprintf("participant_traces_%03d", i),
+              mcmc_trace(draws, pars = participant_groups[[i]]), 12, 9)
   }
 
   # Passing numerical thresholds does not replace reviewing the plots.
@@ -252,7 +244,13 @@ run_recovery <- function(model, scenario) {
   recovery_plot <- mcmc_recover_hist(draws, true = sim$true[colnames(draws)])
   plot_dir <- file.path(run_dir, "plots", "recovery")
   dir.create(plot_dir, recursive = TRUE, showWarnings = FALSE)
-  ggplot2::ggsave(file.path(plot_dir, "recovery_histograms.png"), recovery_plot,
-                 width = 12, height = 9, dpi = 300)
+  ggplot2::ggsave(file.path(plot_dir, "recovery_histograms.jpg"), recovery_plot,
+                 width = 12, height = 9, dpi = 300, quality = 95, bg = "white")
   invisible(fit_sim)
 }
+
+# Run in R from the project root (replace M1 with M2 for the other model):
+# source("R/04_parameter_recovery.R")
+# fit_M1_reference <- run_recovery("M1", "reference")
+# Other scenarios: "smaller_effect", "more_overlap", "fewer_lapses".
+# for (scenario in df_settings$scenario) run_recovery("M1", scenario)

@@ -209,3 +209,9 @@ if (sys.nframe() == 0L) {
   }
   save_recovery_summary(results, output_dir)
 }
+
+# Run in R from the project root to plot a saved recovery fit:
+# source("R/05_plot_recovery.R")
+# result <- plot_recovery(load_recovery("M1", "reference"))
+# Or run in the terminal for all saved M1 scenarios (replace M1 with M2):
+# Rscript R/05_plot_recovery.R M1 all
