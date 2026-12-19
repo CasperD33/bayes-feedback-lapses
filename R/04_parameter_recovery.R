@@ -128,7 +128,10 @@ inspect_m1 <- function(fit, output_dir, model = "M1") {
     "p_0", "alpha", "Delta", "sigma_A", "sigma_L", "tau_u", "tau_v",
     "a_G", "a_B", "m_G", "m_B", "beta_L", "delta_L", "z_u", "z_v", "u", "v"
   )
-  if (model == "M2") pars <- sub("_L$", "_S", pars)
+  if (model == "M2") {
+    pars[pars == "beta_L"] <- "beta_S"
+    pars[pars == "delta_L"] <- "delta_S"
+  }
 
   summary <- fit$summary(pars)
   diagnostics <- fit$diagnostic_summary()

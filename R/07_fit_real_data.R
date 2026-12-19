@@ -1,7 +1,7 @@
 # Fit M1 or M2 to the observed Experiment 2 RTs.
 # From the repository root:
-#   Rscript R/06_fit_real_data.R M1
-#   Rscript R/06_fit_real_data.R M2
+#   Rscript R/07_fit_real_data.R M1
+#   Rscript R/07_fit_real_data.R M2
 # Or source this file, then call run_real_data("M1").
 # Sourcing alone does not start sampling. A completed matching fit is reused.
 #
@@ -118,11 +118,11 @@ run_real_data <- function(model = "M1") {
 
 if (sys.nframe() == 0L) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (length(args) > 1) stop("Usage: Rscript R/06_fit_real_data.R [M1|M2]")
+  if (length(args) > 1) stop("Usage: Rscript R/07_fit_real_data.R [M1|M2]")
   run_real_data(if (length(args)) args[1] else "M1")
 }
 
 # Run in R from the project root (replace M1 with M2 for the other model):
-# source("R/06_fit_real_data.R")
+# source("R/07_fit_real_data.R")
 # fit_M1 <- run_real_data("M1")
 # Reuses a matching saved fit and regenerates diagnostic JPGs; otherwise fits it.
