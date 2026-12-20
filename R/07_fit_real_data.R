@@ -126,3 +126,33 @@ if (sys.nframe() == 0L) {
 # source("R/07_fit_real_data.R")
 # fit_M1 <- run_real_data("M1")
 # Reuses a matching saved fit and regenerates diagnostic JPGs; otherwise fits it.
+
+# Step 6. Called from 09 after reading the saved chains.
+# Module 6: transform each draw before summarizing across draws.
+feedback_effects <- function(model, x) {
+  design <- unique(data.frame(id=data_real$subj, G=data_real$G, B=data_real$B))
+  results <- list()
+  for (g in c(-.5,.5)) {
+    rows <- design[design$G==g,]
+    ids <- unique(rows$id)
+    effect <- numeric(nrow(x))
+    for (id in ids) {
+      blocks <- rows$B[rows$id==id]
+      for (b in blocks) {
+        if (model=="M1") {
+          base <- qlogis(x[,"p_0"]) + x[,paste0("u.",id)] + g*x[,"a_G"] + b*x[,"a_B"]
+          d <- x[,"beta_L"] + g*x[,"delta_L"]
+          change <- 100*(plogis(base+d/2)-plogis(base-d/2))
+        } else {
+          base <- x[,"alpha"] + x[,paste0("v.",id)] + g*x[,"m_G"] + b*x[,"m_B"]
+          d <- x[,"beta_S"] + g*x[,"delta_S"]
+          change <- exp(base+d/2)-exp(base-d/2)
+        }
+        effect <- effect + change / length(blocks) / length(ids)
+      }
+    }
+    results[[as.character(g)]] <- data.frame(model,goal=g,median=median(effect),
+      lower=quantile(effect,.025),upper=quantile(effect,.975))
+  }
+  bind_rows(results)
+}
