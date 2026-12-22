@@ -1,0 +1,380 @@
+---
+title: "Feedback and sustained attention"
+subtitle: "A Bayesian comparison of lapse probability and attentive response speed"
+author: "Casper Dams, Michal Stetina and Florijn van Zuilen"
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+    code-fold: show
+    code-tools: true
+    code-overflow: wrap
+    fig-width: 8
+    fig-height: 4.5
+execute:
+  message: false
+  error: false
+---
+
+## Data and software
+
+We used [Robison et al. (2021)'s data](https://osf.io/n7qa2/) from Experiment 1 for prior calibration and Experiment 2 for model fitting. Script 00 downloads the OSF archive into `data/`. The download command is commented out because the data are already available locally. The README lists the required packages and the locations of the saved results.
+
+[See full code for 00_download_data.R](#code-r00)
+
+```{r}
+#| label: inputs
+#| code-fold: true
+#| code-summary: "Data sources, packages and saved inputs"
+# install.packages(c("knitr", "rmarkdown", "readr", "dplyr", "tidyr", "ggplot2", "extraDistr"))
+# source("R/00_download_data.R")
+
+recovery_dir <- "fits/recovery_summary/both_all"
+results_dir <- "reports/results"
+models <- c("M1", "M2")
+priors <- c("narrow", "original", "wide")
+diagnostic_dir <- function(model, prior) {
+  if (prior == "original") file.path("fits", paste0("real_", model), "diagnostics")
+  else file.path("fits/sensitivity", paste(model, prior, sep = "_"), "diagnostics")
+}
+fit_dirs <- unlist(lapply(models, function(m) {
+  vapply(priors, function(p) diagnostic_dir(m, p), character(1))
+}))
+inputs <- c(
+  file.path("data/Data/Experiment 1", c("no_goal.csv", "goal_300.csv")),
+  file.path("data/Data/Experiment 2", c("goal_feedback.csv", "goal_nofeedback.csv",
+                                     "nogoal_feedback.csv", "nogoal_nofeedback.csv")),
+  file.path(recovery_dir, c("diagnostics.csv", "recovery.csv")),
+  "fits/sensitivity/sensitivity.csv",
+  file.path(fit_dirs, "parameters.csv"),
+  file.path(fit_dirs, "sampler_diagnostics.rds"),
+  file.path(results_dir, c("effects.csv", "groups.csv", "contrasts.csv",
+                           "comparison.csv", "pareto.csv")),
+  file.path("figures", c("recovery_M1.png", "recovery_M2.png", "posterior_predictive.png"))
+)
+missing_files <- inputs[!file.exists(inputs)]
+if (length(missing_files)) stop("Missing saved inputs. No fits will run.\n",
+                                paste(missing_files, collapse = "\n"))
+tab <- function(x, digits = 3) knitr::kable(x, digits = digits, row.names = FALSE)
+result <- function(name) read.csv(file.path(results_dir, paste0(name, ".csv")))
+```
+
+## 1. Data and research question
+
+Does feedback reduce the probability of attentional lapses or speed up responses during attentive trials? Experiment 2 crossed feedback with a 300 ms goal. Participants in the goal-plus-feedback group also learned whether they were meeting their goal. During rendering, Script 01 applies the participant exclusions and retains RTs from 200 to 3000 ms. Both factors use $-0.5$ and $+0.5$, and block is centered at 3.
+
+[See full code for 01_prepare_data.R](#code-r01)
+
+```{r}
+#| label: sample
+suppressPackageStartupMessages(source("R/01_prepare_data.R"))
+stopifnot(n_distinct(df_rt$subject) == 139, nrow(df_rt) == 19411)
+df_rt |>
+  group_by(goal, feedback) |>
+  summarise(participants = n_distinct(subject), trials = n(), .groups = "drop") |>
+  tab()
+```
+
+## 2. Models and prior predictions
+
+Both models mix attentive and lapse log-normal RTs. Participant adjustments vary attentiveness and attentive speed. M1 puts feedback and its interaction with goal on the log odds of attentiveness. M2 puts them on the attentive log-median RT. The goal-specific contrasts on these scales are $\beta-\delta/2$ and $\beta+\delta/2$.
+
+[See full code for M1.stan](#code-m1) · [See full code for M2.stan](#code-m2)
+
+Let $p$ be attentiveness before exclusions. If $Z_A$ and $Z_L$ are the component probabilities of retaining a trial, the retained density is
+$$
+\frac{p f_A(y)+(1-p) f_L(y)}{pZ_A+(1-p)Z_L}.
+$$
+The probability of attentiveness after retention is $pZ_A/[pZ_A+(1-p)Z_L]$. Recovery and prediction redraw both state and RT after rejection.
+
+Experiment 1 supplies a calibration reference. Script 03 simulates 100 datasets per model from the priors during rendering. The tables below summarize its output. A reversal means that the attentive median exceeds the lapse median for a particular trial. The baseline ordering permits these reversals after participant and condition adjustments.
+
+[See full code for 03_prior_predictive.R](#code-r03)
+
+```{r}
+#| label: prior-predictions
+#| results: hide
+#| fig-show: hide
+suppressPackageStartupMessages(source("R/03_prior_predictive.R"))
+```
+
+```{r}
+#| label: calibration
+df_reference |>
+  group_by(goal) |>
+  summarise(participants = n(), mean_median_ms = mean(med),
+            sd_log_medians = sd(log(med))) |>
+  tab()
+block_means <- df_kept |>
+  filter(iter == 0) |>
+  summarise(med = median(rt), .by = c(subject, block)) |>
+  summarise(ms = mean(med), .by = block)
+goal_means <- df_reference |> summarise(ms = mean(med), .by = goal)
+tab(data.frame(
+  mean_block3_median_ms = with(block_means, ms[block == 3]),
+  median_log_sd = median(df_reference$log_sd),
+  mean_median_ms = mean(df_reference$med),
+  block_1_to_5_pct = with(block_means, 100 * (ms[block == 5] / ms[block == 1] - 1)),
+  goal_vs_no_goal_pct = with(goal_means, 100 * (ms[goal == .5] / ms[goal == -.5] - 1))
+))
+
+df_checks |>
+  filter(iter > 0) |>
+  group_by(model) |>
+  summarise(datasets = n(), median_of_mean_medians_ms = median(mean_median_rt),
+            datasets_over_10_pct_reversed = sum(reversed_pct > 10)) |>
+  tab()
+```
+
+## 3. Observed diagnostic
+
+Fewer lapses should especially shorten slow responses. Faster attentive responses should also shorten fast and central RTs. The component distributions overlap, so either mechanism may reproduce parts of the same pattern. Script 02 computes the observed figure and table during rendering by averaging participant quantiles within groups and subtracting the no-feedback averages from the feedback averages.
+
+[See full code for 02_diagnostic_statistic.R](#code-r02)
+
+```{r}
+#| label: observed
+#| fig-cap: "Observed feedback contrasts by goal. Negative values indicate faster responses with feedback."
+invisible(capture.output(source("R/02_diagnostic_statistic.R")))
+tab(df_statistic)
+```
+
+## 4. Parameter recovery
+
+Each model generated one dataset per setting with the observed design and simulated participant adjustments. The reference setting used baseline attentiveness of 0.80 and a median ratio of 1.40. The alternatives halved the feedback coefficient, reduced the ratio to 1.10 or raised attentiveness to 0.95.
+
+**Computation time.** On our machine, fitting the four recovery datasets took approximately **5 h 32 min for M1** and **5 h 43 min for M2**. We therefore load the saved recovery summaries and figures for all eight fits. The commented commands reproduce the simulation and fitting, diagnostics and interval summaries and paper figures.
+
+[See full code for 04_parameter_recovery.R](#code-r04) · [See full code for 05_plot_recovery.R](#code-r05) · [See full code for 08_recovery_paper.R](#code-r08)
+
+```{r}
+#| label: recovery-commands
+#| eval: false
+# source("R/04_parameter_recovery.R")
+# for (model in c("M1", "M2")) {
+#   for (scenario in df_settings$scenario) {
+#     run_recovery(model, scenario)
+#     gc()
+#   }
+# }
+# system("Rscript R/05_plot_recovery.R both all")
+# system("Rscript R/08_recovery_paper.R")
+```
+
+```{r}
+#| label: recovery-checks
+rec <- read.csv(file.path(recovery_dir, "recovery.csv"))
+rec_diag <- read.csv(file.path(recovery_dir, "diagnostics.csv"))
+stopifnot(nrow(rec_diag) == 8, nrow(rec) == 8 * 13)
+tab(select(rec_diag, model, scenario, max_rhat, min_ess_bulk, min_ess_tail,
+           divergences, treedepth_hits, flagged_parameters), 4)
+```
+
+Five fits exceeded 1.01 for at least one R-hat, including the M2 feedback coefficient in the reference setting. Treat flagged results as provisional. The main feedback intervals included their generating values in all eight fits. The table shows every missed generating value. With rare lapses, fewer trials inform the M1 interaction.
+
+```{r}
+#| label: recovery-misses
+tab(filter(rec, !contains_true), 6)
+```
+
+```{r}
+#| label: recovery-figures
+#| out-width: "49%"
+#| fig-show: hold
+#| fig-cap: "Feedback, interaction and participant spreads in M1 and M2. Dark lines mark generating values."
+knitr::include_graphics(c("figures/recovery_M1.png", "figures/recovery_M2.png"))
+```
+
+::: {.callout-note collapse="true"}
+## All population parameters
+
+This plot uses the saved recovery summaries. Each point is a posterior median minus the generating value. Horizontal intervals are 95% credible intervals on the same difference scale. Each panel has its own horizontal scale.
+
+[See full code for 05_plot_recovery.R](#code-r05)
+
+```{r}
+#| label: recovery-all
+#| fig-height: 10
+library(ggplot2)
+ggplot(rec, aes(median_error, interaction(model, scenario), colour = model)) +
+  geom_vline(xintercept = 0, linetype = 2) +
+  geom_segment(aes(x = lower - true, xend = upper - true,
+                   yend = interaction(model, scenario))) +
+  geom_point() + facet_wrap(~ variable, scales = "free_x", ncol = 3) +
+  labs(x = "Estimate minus generating value", y = NULL) + theme_bw(base_size = 9)
+```
+:::
+
+## 5. Original fits and prior sensitivity
+
+We fitted each model to the observed data with the original, narrower and wider feedback priors. Each fit used four parallel chains with 1,000 warm-up and 3,000 retained draws per chain.
+
+**Computation time.** On our machine, the original M1 fit took **1 h 41 min 48 s**. For M2, the longest parallel chain took **1 h 36 min 52 s**, including warm-up. Across all 14 fits, including recovery and sensitivity analyses, fitting took approximately **22 hours**. We therefore load the saved estimates, diagnostics and Bayes factors below.
+
+The commented commands call Script 07 for the original M1 and M2 fits and Script 06 for the M1 and M2 sensitivity fits.
+
+[See full code for 07_fit_real_data.R](#code-r07) · [See full code for M1.stan](#code-m1) · [See full code for M2.stan](#code-m2) · [See full code for 06_prior_sensitivity.R](#code-r06) · [See full code for M1_sensitivity.stan](#code-m1_sensitivity) · [See full code for M2_sensitivity.stan](#code-m2_sensitivity)
+
+```{r}
+#| label: fit-commands
+#| eval: false
+# system("Rscript R/07_fit_real_data.R M1")
+# system("Rscript R/07_fit_real_data.R M2")
+# source("R/06_prior_sensitivity.R")
+# run_all_sensitivity()
+# compare_sensitivity()
+```
+
+We halved and doubled both feedback prior SDs because both coefficients contribute to each goal-specific contrast. Other priors stayed fixed. The table gives posterior medians and 95% credible limits on the log-odds scale for M1 and log-RT scale for M2.
+
+```{r}
+#| label: sensitivity
+sens <- read.csv("fits/sensitivity/sensitivity.csv")
+stopifnot(nrow(sens) == 6)
+tab(select(sens, model, prior, sd_prior, beta, beta_lo, beta_hi,
+           delta, delta_lo, delta_hi, numerical_pass), 4)
+```
+
+The individual Savage–Dickey Bayes factors saved by Script 06 leave the other coefficient free. The joint $\mathrm{BF}_{10}$ compares the full model with both feedback terms fixed to zero under the null. The joint posterior density at zero uses paired draws. The last two columns check sensitivity to kernel bandwidth.
+
+[See full code for 06_prior_sensitivity.R](#code-r06)
+
+```{r}
+#| label: bayes-factors
+tab(select(sens, model, prior, starts_with("BF10")), 2)
+```
+
+The M2 average effect stays negative across prior widths. Joint support depends on the prior because the full alternative also allows an interaction. The largest joint Bayes factor occurs in a narrow-prior fit with sampling warnings.
+
+## 6. Diagnostics and cognitive effects
+
+Both tables summarize the diagnostic reports saved for the original and sensitivity fits. The flagged column counts parameters with R-hat above 1.01 or bulk or tail ESS below 400.
+
+[See full code for 04_parameter_recovery.R](#code-r04) · [See full code for 07_fit_real_data.R](#code-r07) · [See full code for 06_prior_sensitivity.R](#code-r06)
+
+```{r}
+#| label: fit-diagnostics
+fit_summary <- function(model, prior) {
+  folder <- diagnostic_dir(model, prior)
+  pars <- read.csv(file.path(folder, "parameters.csv"))
+  sampler <- readRDS(file.path(folder, "sampler_diagnostics.rds"))
+  data.frame(model, prior, max_rhat = max(pars$rhat),
+             bulk_min = min(pars$ess_bulk), tail_min = min(pars$ess_tail),
+             divergences = sum(sampler$num_divergent),
+             depth_hits = sum(sampler$num_max_treedepth),
+             flagged = sum(pars$rhat > 1.01 | pars$ess_bulk < 400 | pars$ess_tail < 400))
+}
+tab(bind_rows(Map(fit_summary, sens$model, sens$prior)), 4)
+```
+
+Original M1 narrowly exceeded the threshold for the goal coefficient on attentive speed. Both narrow-prior fits also showed mixing warnings. The original feedback coefficients are shown separately.
+
+```{r}
+#| label: predictor-diagnostics
+bind_rows(lapply(models, function(m) {
+  read.csv(file.path(diagnostic_dir(m, "original"), "parameters.csv")) |>
+    filter(grepl("^(beta|delta)_", variable)) |>
+    select(variable, rhat, ess_bulk, ess_tail)
+})) |> tab(4)
+```
+
+The commented command runs Script 09, which produced the saved effects below and the checks in Section 7. Within each draw, the effect function in Script 07 transforms predictions for both feedback levels, takes their difference and averages over observed blocks within participants and then participants within goals.
+
+[See full code for 09_posterior_predictive.R](#code-r09) · [See full code for 07_fit_real_data.R](#code-r07)
+
+```{r}
+#| label: prediction-command
+#| eval: false
+# system("Rscript R/09_posterior_predictive.R")
+```
+
+```{r}
+#| label: effects
+result("effects") |>
+  mutate(goal = ifelse(goal < 0, "No specific goal", "300 ms"),
+         unit = ifelse(model == "M1", "Attentiveness (percentage points)",
+                       "Attentive median RT (ms)")) |>
+  select(model, goal, unit, median, lower, upper) |> tab(1)
+```
+
+The limits give 95% credible intervals. An increase in pre-exclusion attentiveness implies an equal decrease in lapse probability.
+
+## 7. Targeted posterior predictive checks
+
+Script 09 computed participant quantiles and group differences for 12,000 replicated datasets per model. We load its saved figure and tables and check the observed contrasts against those recalculated by Script 02.
+
+[See full code for 09_posterior_predictive.R](#code-r09) · [See full code for 02_diagnostic_statistic.R](#code-r02)
+
+```{r}
+#| label: predictive-check
+ppc <- result("contrasts")
+groups <- result("groups")
+observed <- transmute(df_statistic, goal = tolower(as.character(goal)), prob,
+                      fresh = difference)
+checked <- ppc |>
+  mutate(goal = tolower(goal)) |>
+  left_join(observed, by = c("goal", "prob"))
+stopifnot(nrow(checked) == 20, all(abs(checked$observed - checked$fresh) < 1e-6))
+knitr::include_graphics("figures/posterior_predictive.png")
+```
+
+Blue shows the observed data and grey shows 100 randomly selected replicates per model. The tables use all draws. The first shows contrasts outside pointwise 95% predictive intervals in milliseconds. The second checks the fastest quantile separately by feedback ($F$) and goal ($G$).
+
+```{r}
+#| label: predictive-discrepancies
+tab(filter(ppc, outside))
+tab(filter(groups, prob == 0.1))
+```
+
+## 8. Predictive comparison
+
+The commented command runs Script 10, which produced both tables below. PSIS-LOO holds out one retained RT conditional on the participant's other trials. This assesses prediction within observed participants. As feedback varies between participants, the comparison cannot establish performance for new participants.
+
+[See full code for 10_cross_validation.R](#code-r10)
+
+```{r}
+#| label: loo-command
+#| eval: false
+# system("Rscript R/10_cross_validation.R")
+```
+
+```{r}
+#| label: loo-results
+tab(result("pareto"))
+tab(result("comparison"))
+```
+
+All maximum Pareto $\hat{k}$ values were below 0.7. The difference is M1 minus M2. With the original priors the difference is much smaller than its paired standard error. Neither model has a clear predictive advantage.
+
+## 9. Model criticism
+
+In three groups, both models predicted a lower .1 quantile than observed. Subtracting group averages largely concealed this discrepancy. A shifted log-normal component could represent a minimum response time above the analysis cutoff.
+
+## 10. Cognitive interpretation
+
+Feedback groups responded faster across the distribution. M2 provides evidence for faster attentive responding, especially without a specific goal. Its joint feedback evidence depends on prior width. M1 allows fewer lapses but both intervals include zero change. Both models reproduce much of the observed pattern. Recovery used less variation in attentiveness than the empirical fits suggest and the M1 interaction was difficult to recover. The data do not establish which mechanism better explains the differences.
+
+## 11. Counterfactual
+
+We would have favored fewer lapses if only the slow tail had shortened with feedback and only M1 had reproduced that pattern. A change confined to slow responses would be harder to explain by faster attentive responding alone.
+
+## Appendix — analysis code
+
+The links in Sections 1–8 lead directly to the corresponding source files below.
+
+```{r}
+#| label: listings
+#| echo: false
+#| results: asis
+files <- c(list.files("R", pattern = "[.]R$", full.names = TRUE),
+           list.files("stan", pattern = "[.]stan$", full.names = TRUE))
+for (path in files) {
+  lang <- if (endsWith(path, ".stan")) "stan" else "r"
+  id <- if (lang == "r") paste0("r", substr(basename(path), 1, 2)) else
+    tolower(tools::file_path_sans_ext(basename(path)))
+  cat('\n\n<h3 id="code-', id, '" style="scroll-margin-top: 4rem">', path, "</h3>\n\n```", lang, "\n",
+      paste(readLines(path, warn = FALSE), collapse = "\n"),
+      "\n```\n\n", sep = "")
+}
+```
